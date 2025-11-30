@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Mini RPG Huyền Thoại</title>
+<style>
+    body { font-family: Arial; text-align: center; background: #f0f0f0; }
+    #game-log { width: 80%; margin: 20px auto; height: 300px; border: 1px solid #333; overflow-y: scroll; background: #fff; padding: 10px; }
+    button { margin: 5px; padding: 10px 20px; }
+</style>
+</head>
+<body>
+<h1>Mini RPG Huyền Thoại</h1>
+
+<div>
+    <button onclick="attack()">Tấn công</button>
+    <button onclick="useItem()">Dùng vật phẩm</button>
+    <button onclick="buy('damage')">Mua Skin (+Damage)</button>
+    <button onclick="buy('hp')">Mua Giáp (+HP)</button>
+    <button onclick="buy('pet')">Mua Thú Cưng (+Damage)</button>
+    <button onclick="buyWeapon()">Mua/Nâng cấp Vũ Khí</button>
+</div>
+
+<div id="status"></div>
+<div id="game-log"></div>
+
+<script>
+// --- Nhân vật ---
+let player = {
+    level: 1,
+    hp: 100,
+    maxHp: 100,
+    damage: 10,
+    gold: 0,
+    pets: 0,
+    weapon: {name:"Fist", damage:0, level:0}
+};
+
+// --- Vũ khí đặc biệt ---
+const specialWeapons = [
+    {level:1, name:"Hell Dragon Sword", damage:5000, price:10000000000, owned:false},
+    {level:2, name:"Angel Wings", damage:10000, price:10000000000, owned:false}
+];
+
+// --- Cổ vật huyền thoại ---
+let legendaryArtifacts = {
+    staff:{name:"Quyền trượng phép", owned:false, bonusDamage:500},
+    summonButton:{name:"Nút triệu hồi", owned:false, bonusDamage:300},
+    mirror:{name:"Gương sao chép", owned:false, bonusDamage:200}
+};
+
+// --- Quái vật ---
+let monsters = [];
+let monsterIndex = 0;
+
+// --- Tay sai boss cuối ---
+let bossMinions = [
+    {name:"Tay sai 1", hp:500000, damage:5000, artifact:"staff", defeated:false},
+    {name:"Tay sai 2", hp:500000, damage:5000, artifact:"summonButton", defeated:false},
+    {name:"Tay sai 3", hp:500000, damage:5000, artifact:"mirror", defeated:false}
+];
+
+function initMonsters(){
+    monsters = [];
+    if(player.level===100){
+        monsters.push({name:"Boss Cực Khủng", hp:100000000, maxHp:100000000, damage:1000});
+    } else {
+        for(let i=1;i<=10;i++){
+            let hp = 30 + player.level*5;
+            let dmg = 5 + player.level;
+            monsters.push({name:`Quái ${i}`, hp:hp, maxHp:hp, damage:dmg});
+        }
+    }
+    monsterIndex=0;
+}
+
+function updateStatus(){
+    let m = monsters[monsterIndex];
+    let artifactsOwned = Object.values(legendaryArtifacts).filter(a=>a.owned).map(a=>a.name).join(", ")||"Không có";
+    document.getElementById('status').innerHTML=`
+        Level: ${player.level} | HP: ${player.hp}/${player.maxHp} | Base Damage: ${player.damage} | Weapon: ${player.weapon.name} (+${player.weapon.damage}) | Gold: ${player.gold} | Pets: ${player.pets} <br>
+        Cổ vật: ${artifactsOwned} <br>
+        Quái: ${m.name} | HP: ${m.hp}/${m.maxHp}
+    `;
+}
+
+function log(msg){
+    const logDiv = document.getElementById('game-log');
+    logDiv.innerHTML += msg+"<br>";
+    logDiv.scrollTop = logDiv.scrollHeight;
+}
+
+// --- Tính tổng damage ---
+function calculateTotalDamage(){
+    let artifactBonus = 0;
+    for(let key in legendaryArtifacts){
+        if(legendaryArtifacts[key].owned){
+            artifactBonus += legendaryArtifacts[key].bonusDamage;
+        }
+    }
+    return player.damage + player.weapon.damage + (player.pets*10) + artifactBonus;
+}
+
+// --- Tấn công ---
+function attack(){
+    let m = monsters[monsterIndex];
+    let totalDamage = calculateTotalDamage();
+    m.hp -= totalDamage;
+    log(`Bạn tấn công ${m.name} bằng ${player.weapon.name} -${totalDamage} HP`);
+    if(m.hp <=0){
+        log(`${m.name} bị đánh bại!`);
+        player.gold += 10;
+        log(`Bạn nhận 10 vàng! Tổng vàng: ${player.gold}`);
+        monsterIndex++;
+        if(monsterIndex >= monsters.length){
+            nextLevel();
+            return;
+        }
+    } else {
+        player.hp -= m.damage;
+        log(`${m.name} phản công -${m.damage} HP`);
+        if(player.hp<=0){
+            log("Bạn bị thua! Game over.");
+            return;
+        }
+    }
+    updateStatus();
+}
+
+// --- Dùng vật phẩm ---
+function useItem(){
+    player.hp += 20;
+    if(player.hp>player.maxHp) player.hp=player.maxHp;
+    log("Bạn dùng vật phẩm hồi 20 HP");
+    updateStatus();
+}
+
+// --- Mua vật phẩm ---
+function buy(item){
+    if(item==='damage' && player.gold>=50){ player.damage+=5; player.gold-=50; log("Bạn mua skin, +5 damage"); }
+    else if(item==='hp' && player.gold>=50){ player.maxHp+=20; player.hp+=20; player.gold-=50; log("Bạn mua giáp, +20 HP"); }
+    else if(item==='pet' && player.gold>=100){ player.pets+=1; player.gold-=100; log("Bạn mua thú cưng, +10 damage"); }
+    else { log("Không đủ vàng hoặc vật phẩm không hợp lệ"); }
+    updateStatus();
+}
+
+// --- Mua/Nâng cấp vũ khí ---
+function buyWeapon(){
+    let nextSpecial = specialWeapons.find(w=>!w.owned);
+    if(nextSpecial){
+        if(player.gold>=nextSpecial.price){
+            player.gold-=nextSpecial.price;
+            player.weapon.name = nextSpecial.name;
+            player.weapon.damage = nextSpecial.damage;
+            nextSpecial.owned = true;
+            log(`Bạn đã mua vũ khí đặc biệt: ${nextSpecial.name} (+${nextSpecial.damage} damage)!`);
+        } else {
+            log(`Bạn cần ${nextSpecial.price} vàng để mua ${nextSpecial.name}. Hiện tại bạn có ${player.gold} vàng.`);
+        }
+    } else {
+        log("Bạn đã sở hữu tất cả vũ khí đặc biệt.");
+    }
+    updateStatus();
+}
+
+// --- Sang level mới ---
+function nextLevel(){
+    if(player.level>=100){
+        log("Chúc mừng! Bạn đã đạt level 100. Chuẩn bị chiến Boss cuối!");
+        monsters = bossMinions.map(b=>({...b})); // copy tay sai boss cuối
+        monsterIndex=0;
+        updateStatus();
+        return;
+    }
+    player.level++;
+    log(`--- Chuyển sang Level ${player.level} ---`);
+    initMonsters();
+    updateStatus();
+}
+
+// --- Khi đánh boss minion ---
+function fightBossMinion(){
+    if(monsterIndex>=monsters.length) return;
+    let m = monsters[monsterIndex];
+    let totalDamage = calculateTotalDamage();
+    m.hp -= totalDamage;
+    log(`Bạn tấn công ${m.name} -${totalDamage} HP`);
+    if(m.hp<=0 && m.artifact && !legendaryArtifacts[m.artifact].owned){
+        legendaryArtifacts[m.artifact].owned=true;
+        log(`Bạn nhận cổ vật huyền thoại: ${legendaryArtifacts[m.artifact].name}!`);
+    }
+    if(m.hp<=0){
+        log(`${m.name} bị đánh bại!`);
+        monsterIndex++;
+        if(monsterIndex>=monsters.length){
+            log("Bạn đã đánh bại tất cả tay sai Boss! Chuẩn bị chiến Boss cuối.");
+            monsters=[{name:"Boss Cuối", hp:100000000, maxHp:100000000, damage:1000}];
+            monsterIndex=0;
+        }
+    } else {
+        player.hp -= m.damage;
+        log(`${m.name} phản công -${m.damage} HP`);
+    }
+    updateStatus();
+}
+
+// Khởi tạo
+initMonsters();
+updateStatus();
+</script>
+</body>
+</html>
+// --- Tay sai boss cuối ---
+let bossMinions = [
+    {name:"Tay sai 1", hp:50000000, damage:500000, artifact:"staff", defeated:false},
+    {name:"Tay sai 2", hp:50000000, damage:500000, artifact:"summonButton", defeated:false},
+    {name:"Tay sai 3", hp:50000000, damage:500000, artifact:"mirror", defeated:false}
+];
+
+// --- Boss cuối ---
+let finalBoss = {name:"Boss Cuối", hp:100000000, maxHp:100000000, damage:1000000};
+
+// --- Damage của người chơi ---
+function calculateTotalDamage(){
+    let artifactBonus = 0;
+    for(let key in legendaryArtifacts){
+        if(legendaryArtifacts[key].owned){
+            artifactBonus += legendaryArtifacts[key].bonusDamage;
+        }
+    }
+    // Nâng tổng damage trên 100.000 khi đủ vũ khí + pets + skin + artifact
+    let baseDamage = player.damage + player.weapon.damage + (player.pets*10000) + artifactBonus;
+    if(baseDamage < 100000) baseDamage = 100000;
+    return baseDamage;
